@@ -1,0 +1,143 @@
+package miniproject;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.awt.event.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+public class TaxiBillingApp extends JFrame {
+    private JTextField txtUser, txtDate, txtDistance, txtRate;
+    private DefaultTableModel tableModel;
+    private JTable rideTable;
+    private Map<String, java.util.List<Ride>> rideHistory = new HashMap<>();
+
+    public TaxiBillingApp() {
+        setTitle("🚖 Taxi Ride Manager");
+        setSize(800, 500);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Panel for inputs
+        JPanel inputPanel = new JPanel(new GridLayout(5, 2, 10, 10));
+        inputPanel.setBorder(BorderFactory.createTitledBorder("Add Ride Details"));
+
+        inputPanel.add(new JLabel("User Name:"));
+        txtUser = new JTextField();
+        inputPanel.add(txtUser);
+
+        inputPanel.add(new JLabel("Date (YYYY-MM-DD):"));
+        txtDate = new JTextField();
+        inputPanel.add(txtDate);
+
+        inputPanel.add(new JLabel("Distance (km):"));
+        txtDistance = new JTextField();
+        inputPanel.add(txtDistance);
+
+        inputPanel.add(new JLabel("Rate per km:"));
+        txtRate = new JTextField();
+        inputPanel.add(txtRate);
+
+        JButton btnAddRide = new JButton("Add Ride");
+        JButton btnGenerateBill = new JButton("Generate Monthly Bill");
+        inputPanel.add(btnAddRide);
+        inputPanel.add(btnGenerateBill);
+
+        // Table for ride history
+        tableModel = new DefaultTableModel(new String[]{"User", "Date", "Distance (km)", "Rate", "Amount"}, 0);
+        rideTable = new JTable(tableModel);
+        JScrollPane tableScroll = new JScrollPane(rideTable);
+
+        add(inputPanel, BorderLayout.NORTH);
+        add(tableScroll, BorderLayout.CENTER);
+
+        // Action Listeners
+        btnAddRide.addActionListener(e -> addRide());
+        btnGenerateBill.addActionListener(e -> generateBill());
+    }
+
+    private void addRide() {
+        try {
+            String user = txtUser.getText().trim();
+            String dateStr = txtDate.getText().trim();
+            double distance = Double.parseDouble(txtDistance.getText().trim());
+            double rate = Double.parseDouble(txtRate.getText().trim());
+
+            if (user.isEmpty() || dateStr.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill all fields!", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            LocalDate date = LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            double amount = distance * rate;
+
+            Ride ride = new Ride(user, date, distance, rate, amount);
+            rideHistory.putIfAbsent(user, new ArrayList<>());
+            rideHistory.get(user).add(ride);
+
+            tableModel.addRow(new Object[]{user, date, distance, rate, amount});
+
+            txtUser.setText("");
+            txtDate.setText("");
+            txtDistance.setText("");
+            txtRate.setText("");
+
+            JOptionPane.showMessageDialog(this, "Ride added successfully!");
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Invalid input! Please check your values.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void generateBill() {
+        String user = JOptionPane.showInputDialog(this, "Enter username to generate bill:");
+        if (user == null || user.trim().isEmpty()) return;
+
+        java.util.List<Ride> rides = rideHistory.get(user);
+        if (rides == null || rides.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No rides found for this user.", "Info", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        // Group rides by month
+        Map<String, Double> monthlyBills = new HashMap<>();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM");
+
+        for (Ride r : rides) {
+            String month = r.getDate().format(fmt);
+            monthlyBills.put(month, monthlyBills.getOrDefault(month, 0.0) + r.getAmount());
+        }
+
+        StringBuilder bill = new StringBuilder("Monthly Bill Summary for " + user + ":\n\n");
+        for (Map.Entry<String, Double> entry : monthlyBills.entrySet()) {
+            bill.append("Month: ").append(entry.getKey())
+                .append(" | Total Amount: ₹").append(String.format("%.2f", entry.getValue())).append("\n");
+        }
+
+        JOptionPane.showMessageDialog(this, bill.toString(), "Monthly Bill", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // Ride class
+    static class Ride {
+        private String user;
+        private LocalDate date;
+        private double distance;
+        private double rate;
+        private double amount;
+
+        public Ride(String user, LocalDate date, double distance, double rate, double amount) {
+            this.user = user;
+            this.date = date;
+            this.distance = distance;
+            this.rate = rate;
+            this.amount = amount;
+        }
+
+        public LocalDate getDate() { return date; }
+        public double getAmount() { return amount; }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new TaxiBillingApp().setVisible(true));
+    }
+}
